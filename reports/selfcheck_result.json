@@ -1,8 +1,8 @@
 {
   "ok": true,
-  "elapsed_s": 2.17,
-  "total": 247,
-  "passed": 247,
+  "elapsed_s": 3.99,
+  "total": 287,
+  "passed": 287,
   "failed": 0,
   "checks": [
     {
@@ -18,7 +18,7 @@
     {
       "name": "自动拉起 uvicorn 并通过 /health",
       "ok": true,
-      "detail": "pid=500 base=http://127.0.0.1:18080"
+      "detail": "pid=779 base=http://127.0.0.1:18080"
     },
     {
       "name": "GET /health 200 且含底座/适配器",
@@ -138,7 +138,7 @@
     {
       "name": "T8a 字节预算恰为 1536 时 fused 可行且被选中（n=16 fused 更省）",
       "ok": true,
-      "detail": "HTTP 200 group={'adapter': 'line_assembly', 'version': 'v1', 'item_indices': [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], 'count': 16, 'rank': 4, 'strategy': 'fused', 'macs': 3840, 'weight_bytes_peak': 1536, 'macs_fused': 3840, 'macs_lowrank': 5504, 'bytes_fused_required': 1536, 'macs_actual': 3840, 'elapsed_ms': 0.0643, 'weight_bytes_peak_actual': 1536}"
+      "detail": "HTTP 200 group={'adapter': 'line_assembly', 'version': 'v1', 'item_indices': [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], 'count': 16, 'rank': 4, 'strategy': 'fused', 'macs': 3840, 'weight_bytes_peak': 1536, 'macs_fused': 3840, 'macs_lowrank': 5504, 'bytes_fused_required': 1536, 'macs_actual': 3840, 'elapsed_ms': 0.0683, 'weight_bytes_peak_actual': 1536}"
     },
     {
       "name": "T8a fused 边界数值 原序 logits 与受理版权重一致",
@@ -193,7 +193,7 @@
     {
       "name": "T10a 替换 line_assembly 为新秩 r=6",
       "ok": true,
-      "detail": "HTTP 200 {'adapter': 'line_assembly', 'version': 'v2', 'rank': 6, 'A_shape': [32, 6], 'B_shape': [6, 6], 'dtype': 'float64', 'fingerprint': '6f99432041e59377-50a533601f7e5833', 'created_at': 1796664874.4153652, 'source': 'api-replace'}"
+      "detail": "HTTP 200 {'adapter': 'line_assembly', 'version': 'v2', 'rank': 6, 'A_shape': [32, 6], 'B_shape': [6, 6], 'dtype': 'float64', 'fingerprint': '6f99432041e59377-50a533601f7e5833', 'created_at': 1796697075.1632638, 'source': 'api-replace'}"
     },
     {
       "name": "T10b 版本历史保留 v1 与新版",
@@ -243,12 +243,12 @@
     {
       "name": "T11 并发批 t0b1 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v3', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v4', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t0b1 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=7104 sum(group.macs)=7104"
+      "detail": "usage.macs=6720 sum(group.macs)=6720"
     },
     {
       "name": "T11 并发批 t0b1 字节峰值与规划一致",
@@ -258,12 +258,12 @@
     {
       "name": "T11 并发批 t0b2 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v4', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v5', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t0b2 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=6720 sum(group.macs)=6720"
+      "detail": "usage.macs=7872 sum(group.macs)=7872"
     },
     {
       "name": "T11 并发批 t0b2 字节峰值与规划一致",
@@ -273,12 +273,12 @@
     {
       "name": "T11 并发批 t0b3 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v5', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v6', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t0b3 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=7872 sum(group.macs)=7872"
+      "detail": "usage.macs=6912 sum(group.macs)=6912"
     },
     {
       "name": "T11 并发批 t0b3 字节峰值与规划一致",
@@ -288,12 +288,12 @@
     {
       "name": "T11 并发批 t0b4 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v6', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v7', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t0b4 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=6912 sum(group.macs)=6912"
+      "detail": "usage.macs=7296 sum(group.macs)=7296"
     },
     {
       "name": "T11 并发批 t0b4 字节峰值与规划一致",
@@ -303,12 +303,12 @@
     {
       "name": "T11 并发批 t0b5 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v8', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v7', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t0b5 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=6528 sum(group.macs)=6528"
+      "detail": "usage.macs=7296 sum(group.macs)=7296"
     },
     {
       "name": "T11 并发批 t0b5 字节峰值与规划一致",
@@ -318,12 +318,12 @@
     {
       "name": "T11 并发批 t0b6 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v9', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v8', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t0b6 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=7488 sum(group.macs)=7488"
+      "detail": "usage.macs=6528 sum(group.macs)=6528"
     },
     {
       "name": "T11 并发批 t0b6 字节峰值与规划一致",
@@ -333,12 +333,12 @@
     {
       "name": "T11 并发批 t0b7 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v10', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v9', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t0b7 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=6336 sum(group.macs)=6336"
+      "detail": "usage.macs=7488 sum(group.macs)=7488"
     },
     {
       "name": "T11 并发批 t0b7 字节峰值与规划一致",
@@ -378,12 +378,12 @@
     {
       "name": "T11 并发批 t1b2 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v3', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v4', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t1b2 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=7104 sum(group.macs)=7104"
+      "detail": "usage.macs=6720 sum(group.macs)=6720"
     },
     {
       "name": "T11 并发批 t1b2 字节峰值与规划一致",
@@ -438,12 +438,12 @@
     {
       "name": "T11 并发批 t1b6 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v8', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v7', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t1b6 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=6528 sum(group.macs)=6528"
+      "detail": "usage.macs=7296 sum(group.macs)=7296"
     },
     {
       "name": "T11 并发批 t1b6 字节峰值与规划一致",
@@ -453,12 +453,12 @@
     {
       "name": "T11 并发批 t1b7 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v9', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v8', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t1b7 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=7488 sum(group.macs)=7488"
+      "detail": "usage.macs=6528 sum(group.macs)=6528"
     },
     {
       "name": "T11 并发批 t1b7 字节峰值与规划一致",
@@ -483,12 +483,12 @@
     {
       "name": "T11 并发批 t2b1 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v3', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v4', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t2b1 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=7104 sum(group.macs)=7104"
+      "detail": "usage.macs=6720 sum(group.macs)=6720"
     },
     {
       "name": "T11 并发批 t2b1 字节峰值与规划一致",
@@ -498,12 +498,12 @@
     {
       "name": "T11 并发批 t2b2 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v4', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v5', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t2b2 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=6720 sum(group.macs)=6720"
+      "detail": "usage.macs=7872 sum(group.macs)=7872"
     },
     {
       "name": "T11 并发批 t2b2 字节峰值与规划一致",
@@ -513,12 +513,12 @@
     {
       "name": "T11 并发批 t2b3 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v5', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v6', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t2b3 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=7872 sum(group.macs)=7872"
+      "detail": "usage.macs=6912 sum(group.macs)=6912"
     },
     {
       "name": "T11 并发批 t2b3 字节峰值与规划一致",
@@ -528,12 +528,12 @@
     {
       "name": "T11 并发批 t2b4 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v6', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v7', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t2b4 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=6912 sum(group.macs)=6912"
+      "detail": "usage.macs=7296 sum(group.macs)=7296"
     },
     {
       "name": "T11 并发批 t2b4 字节峰值与规划一致",
@@ -543,12 +543,12 @@
     {
       "name": "T11 并发批 t2b5 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v7', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v8', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t2b5 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=7296 sum(group.macs)=7296"
+      "detail": "usage.macs=6528 sum(group.macs)=6528"
     },
     {
       "name": "T11 并发批 t2b5 字节峰值与规划一致",
@@ -573,12 +573,12 @@
     {
       "name": "T11 并发批 t2b7 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v8', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v9', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t2b7 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=6528 sum(group.macs)=6528"
+      "detail": "usage.macs=7488 sum(group.macs)=7488"
     },
     {
       "name": "T11 并发批 t2b7 字节峰值与规划一致",
@@ -618,12 +618,12 @@
     {
       "name": "T11 并发批 t3b2 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v4', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v5', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t3b2 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=6720 sum(group.macs)=6720"
+      "detail": "usage.macs=7872 sum(group.macs)=7872"
     },
     {
       "name": "T11 并发批 t3b2 字节峰值与规划一致",
@@ -708,12 +708,12 @@
     {
       "name": "T11 并发批 t4b0 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v2', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v3', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t4b0 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=7296 sum(group.macs)=7296"
+      "detail": "usage.macs=7104 sum(group.macs)=7104"
     },
     {
       "name": "T11 并发批 t4b0 字节峰值与规划一致",
@@ -723,12 +723,12 @@
     {
       "name": "T11 并发批 t4b1 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v3', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v5', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t4b1 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=7104 sum(group.macs)=7104"
+      "detail": "usage.macs=7872 sum(group.macs)=7872"
     },
     {
       "name": "T11 并发批 t4b1 字节峰值与规划一致",
@@ -738,12 +738,12 @@
     {
       "name": "T11 并发批 t4b2 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v4', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v5', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t4b2 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=6720 sum(group.macs)=6720"
+      "detail": "usage.macs=7872 sum(group.macs)=7872"
     },
     {
       "name": "T11 并发批 t4b2 字节峰值与规划一致",
@@ -753,12 +753,12 @@
     {
       "name": "T11 并发批 t4b3 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v5', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v6', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t4b3 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=7872 sum(group.macs)=7872"
+      "detail": "usage.macs=6912 sum(group.macs)=6912"
     },
     {
       "name": "T11 并发批 t4b3 字节峰值与规划一致",
@@ -768,12 +768,12 @@
     {
       "name": "T11 并发批 t4b4 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v6', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v8', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t4b4 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=6912 sum(group.macs)=6912"
+      "detail": "usage.macs=6528 sum(group.macs)=6528"
     },
     {
       "name": "T11 并发批 t4b4 字节峰值与规划一致",
@@ -783,12 +783,12 @@
     {
       "name": "T11 并发批 t4b5 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v7', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v8', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t4b5 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=7296 sum(group.macs)=7296"
+      "detail": "usage.macs=6528 sum(group.macs)=6528"
     },
     {
       "name": "T11 并发批 t4b5 字节峰值与规划一致",
@@ -798,12 +798,12 @@
     {
       "name": "T11 并发批 t4b6 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v8', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v9', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t4b6 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=6528 sum(group.macs)=6528"
+      "detail": "usage.macs=7488 sum(group.macs)=7488"
     },
     {
       "name": "T11 并发批 t4b6 字节峰值与规划一致",
@@ -813,12 +813,12 @@
     {
       "name": "T11 并发批 t4b7 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v9', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v10', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t4b7 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=7488 sum(group.macs)=7488"
+      "detail": "usage.macs=6336 sum(group.macs)=6336"
     },
     {
       "name": "T11 并发批 t4b7 字节峰值与规划一致",
@@ -843,12 +843,12 @@
     {
       "name": "T11 并发批 t5b1 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v3', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v4', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t5b1 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=7104 sum(group.macs)=7104"
+      "detail": "usage.macs=6720 sum(group.macs)=6720"
     },
     {
       "name": "T11 并发批 t5b1 字节峰值与规划一致",
@@ -858,12 +858,12 @@
     {
       "name": "T11 并发批 t5b2 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v4', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v5', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t5b2 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=6720 sum(group.macs)=6720"
+      "detail": "usage.macs=7872 sum(group.macs)=7872"
     },
     {
       "name": "T11 并发批 t5b2 字节峰值与规划一致",
@@ -873,12 +873,12 @@
     {
       "name": "T11 并发批 t5b3 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v5', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v6', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t5b3 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=7872 sum(group.macs)=7872"
+      "detail": "usage.macs=6912 sum(group.macs)=6912"
     },
     {
       "name": "T11 并发批 t5b3 字节峰值与规划一致",
@@ -888,12 +888,12 @@
     {
       "name": "T11 并发批 t5b4 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v6', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v7', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t5b4 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=6912 sum(group.macs)=6912"
+      "detail": "usage.macs=7296 sum(group.macs)=7296"
     },
     {
       "name": "T11 并发批 t5b4 字节峰值与规划一致",
@@ -918,12 +918,12 @@
     {
       "name": "T11 并发批 t5b6 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v9', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v8', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t5b6 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=7488 sum(group.macs)=7488"
+      "detail": "usage.macs=6528 sum(group.macs)=6528"
     },
     {
       "name": "T11 并发批 t5b6 字节峰值与规划一致",
@@ -933,12 +933,12 @@
     {
       "name": "T11 并发批 t5b7 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v10', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v9', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t5b7 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=6336 sum(group.macs)=6336"
+      "detail": "usage.macs=7488 sum(group.macs)=7488"
     },
     {
       "name": "T11 并发批 t5b7 字节峰值与规划一致",
@@ -963,12 +963,12 @@
     {
       "name": "T11 并发批 t6b1 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v3', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v4', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t6b1 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=7104 sum(group.macs)=7104"
+      "detail": "usage.macs=6720 sum(group.macs)=6720"
     },
     {
       "name": "T11 并发批 t6b1 字节峰值与规划一致",
@@ -1023,12 +1023,12 @@
     {
       "name": "T11 并发批 t6b5 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v7', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v8', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t6b5 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=7296 sum(group.macs)=7296"
+      "detail": "usage.macs=6528 sum(group.macs)=6528"
     },
     {
       "name": "T11 并发批 t6b5 字节峰值与规划一致",
@@ -1053,12 +1053,12 @@
     {
       "name": "T11 并发批 t6b7 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v8', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v9', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t6b7 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=6528 sum(group.macs)=6528"
+      "detail": "usage.macs=7488 sum(group.macs)=7488"
     },
     {
       "name": "T11 并发批 t6b7 字节峰值与规划一致",
@@ -1098,12 +1098,12 @@
     {
       "name": "T11 并发批 t7b2 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v4', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v5', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t7b2 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=6720 sum(group.macs)=6720"
+      "detail": "usage.macs=7872 sum(group.macs)=7872"
     },
     {
       "name": "T11 并发批 t7b2 字节峰值与规划一致",
@@ -1113,12 +1113,12 @@
     {
       "name": "T11 并发批 t7b3 原序 logits 与受理版权重一致",
       "ok": true,
-      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v5', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
+      "detail": "shape=(24, 6) max_abs_err=0.000e+00 versions={'line_assembly': 'v6', 'line_packaging': 'v1'} strategies={'line_assembly': 'fused', 'line_packaging': 'fused'}"
     },
     {
       "name": "T11 并发批 t7b3 实际 MAC 与分组核算一致",
       "ok": true,
-      "detail": "usage.macs=7872 sum(group.macs)=7872"
+      "detail": "usage.macs=6912 sum(group.macs)=6912"
     },
     {
       "name": "T11 并发批 t7b3 字节峰值与规划一致",
@@ -1218,12 +1218,17 @@
     {
       "name": "T13a examples/client.py 默认示例（系统 python3）退出 0",
       "ok": true,
-      "detail": "\"elapsed_ms\": 0.1258, \"float64_bytes_per_element\": 8} |   分组方案 groups: |     - line_assembly@v10 n=10 r=1 strategy=fused macs=2112 bytes_peak=1536 0.0699ms |     - line_packaging@v1 n=6 r=8 strategy=fused macs=2688 bytes_peak=1536 0.0249ms |     - line_rework@v1 n=3 r=2 strategy=lowrank macs=804 bytes_peak=0 0.0189ms |   第 1 条 logits（前 6 维）=  [-1.4008, 1.8608, 3.12, -2.4845, 6.2798, 1.8999] | CLIENT_OK infer | "
+      "detail": " \"elapsed_ms\": 0.1336, \"float64_bytes_per_element\": 8} |   分组方案 groups: |     - line_assembly@v10 n=10 r=1 strategy=fused macs=2112 bytes_peak=1536 0.079ms |     - line_packaging@v1 n=6 r=8 strategy=fused macs=2688 bytes_peak=1536 0.0248ms |     - line_rework@v1 n=3 r=2 strategy=lowrank macs=804 bytes_peak=0 0.0188ms |   第 1 条 logits（前 6 维）=  [-1.4008, 1.8608, 3.12, -2.4845, 6.2798, 1.8999] | CLIENT_OK infer | "
     },
     {
       "name": "T13b client --budget-demo 两项额度演示符合预期",
       "ok": true,
       "detail": "。 | == 额度限制 2：强制 fused 且 weight_bytes_budget=1024（fused 需 1536 字节），应 400 拒绝 == |   HTTP 400 code=BUDGET_INFEASIBLE |   reason: 额外完整权重矩阵字节预算不足：强制 fused 路径 X(W+AB) 需要物化 d×c=32×6 的 float64 中间完整权重 AB（合并后的 W+AB 复用同一存储），峰值 1,536 字节；本批上限仅 1,024 字节。可将 weight_bytes_budget 提高到 ≥1,536，或改用 strategy=\"lowrank\" （XW+(XA)B，不产生 d×c 完整附加权重，整批 lowrank 核算为 6,080 次 MAC），或使用 strategy=\"auto\" 由规划器在预算内自动选择。 | == 对照：auto + 同样 1024 字节上限，规划器自动改走 lowrank，应成功 == |   HTTP 200；峰值字节=0；策略=['lowrank', 'lowrank', 'lowrank'] | CLIENT_OK budget | "
+    },
+    {
+      "name": "T13c client --quarantine-demo 隔离/混批拒绝/换版恢复走查退出 0",
+      "ok": true,
+      "detail": "ackaging@v1:lowrank', 'line_assembly@v10:lowrank'] | == Q7) 换版恢复：为 line_rework 登记未隔离的干净版本 qc-safe-r3（r=3）并切换 == |   换版/激活成功：current=qc-safe-r3 | == Q8) 恢复后新批次使用 qc-safe-r3 正常评分 == |   恢复评分 200：version=qc-safe-r3 macs=1530 item_versions={'qc-safe-r3'} | == Q9) 重送被隔离版 qc-bad-v1 的换版请求（合法形状零权重）→ 仍 409 拒绝 == |   HTTP 409 code=ADAPTER_VERSION_QUARANTINED reason=QUARANTINED_VERSION_REPLACE_BLOCKED |   message: 换版请求被隔离守卫拒绝：目标版本 line_rework@qc-bad-v1（原因：抽检复核确认该 LoRA 版本误判率异常，立即隔离） 已处于隔离状态；重送被隔离版的换版/激活请求一律拒绝，即使权重与已有快照完全相同（幂等重送）也不例外。请省略 version 自动分配新号，或登记/切换到一个未被隔离的新版本。 | == Q10) 对照：激活被隔离的 qc-bad-v1 同样被拒；当前仍为 qc-safe-r3 == |   activate 隔离版 → HTTP 409 code=ADAPTER_VERSION_QUARANTINED；GET 当前版=qc-safe-r3 | QUARANTINE_DEMO_OK | "
     },
     {
       "name": "T14a docker-compose.yml 定义 qc-lora-infer 服务、端口与健康检查",
@@ -1239,6 +1244,201 @@
       "name": "T14c requirements.txt 与 lock 存在且含 numpy/fastapi/uvicorn",
       "ok": true,
       "detail": ""
+    },
+    {
+      "name": "T15a 代码包含隔离管理路由与客户端 --quarantine-demo",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "T15b 专用隔离测试线登记坏版本（replace 可注册新产线）",
+      "ok": true,
+      "detail": "HTTP 200 {\"ok\": true, \"message\": \"适配器 line_qc_iso 已替换为版本 bad-1796697075-778（秩 r=2，float64）；新请求立即生效，在途批次继续使用受理时的旧版本。\", \"adapter\": {\"adapter\": \"line_qc_iso\", \"version\": \"bad-1796697075-778\", \"rank\": 2, \"A_shape\": [32, 2], \"B_shape\": [2, 6], \"dtype\": \"float64\", \"fingerprint\": \"c7360fa7de1f64c2-c4b4911c2993e341\""
+    },
+    {
+      "name": "T15c POST /admin/quarantine 按产线+版号隔离并回显记录",
+      "ok": true,
+      "detail": "HTTP 200 {\"ok\": true, \"message\": \"已隔离 1 个（产线, 版号）：line_qc_iso@bad-1796697075-778。命中版本的新批次将在评分前整批拒绝；执行期间命中的批次在结果确认前丢弃全部 logits。可换用未隔离版本恢复评分。\", \"quarantined\": [{\"adapter\": \"line_qc_iso\", \"version\": \"bad-1796697075-778\", \"reason\": \"selfcheck 抽检确认误判\", \"operator\": \"selfcheck\", \"isolated_at\": 1796697075.7930784, \""
+    },
+    {
+      "name": "T15d GET /admin/quarantine 列出隔离键",
+      "ok": true,
+      "detail": "count=2 keys=[('line_qc_iso', 'bad-1796697075-778'), ('line_rework', 'qc-bad-v1')]"
+    },
+    {
+      "name": "T15e /health 带隔离表，适配器标注 quarantined_versions/is_current",
+      "ok": true,
+      "detail": "qcount=2 qv=['bad-1796697075-778']"
+    },
+    {
+      "name": "T15f 隔离版本的新批 → 409（评分前拒绝、无 logits、带产线/版号/MAC=0）",
+      "ok": true,
+      "detail": "HTTP 409 code=ADAPTER_VERSION_QUARANTINED det={\"reason\": \"QUARANTINED_VERSION_BEFORE_SCORING\", \"stage\": \"admission\", \"quarantined\": [{\"adapter\": \"line_qc_iso\", \"version\": \"bad-1796697075-778\", \"reason\": \"selfcheck 抽检确认误判\", \"operator\": \"selfcheck\", \"isolated_at\": 1796697075.7930784, \"fingerprint\": \"c7360fa7de1f64c2-c4b4911c2993e341\", \"is_current\": true}], \"affected\": [{\"adapter\": \"line_qc_iso\", \"version\": \"bad-1796697075-778\"}], \"affected_line"
+    },
+    {
+      "name": "T15g 混批含隔离版本 → 整批 409，affected 只列被隔离目标（干净线不受牵连）",
+      "ok": true,
+      "detail": "HTTP 409 affected=[{'adapter': 'line_qc_iso', 'version': 'bad-1796697075-778'}]"
+    },
+    {
+      "name": "T15h 未用到隔离版本的 packaging 批次按原规则 200 评分",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "T15h packaging 原规则数值 原序 logits 与受理版权重一致",
+      "ok": true,
+      "detail": "shape=(3, 6) max_abs_err=0.000e+00 versions={'line_packaging': 'v1'} strategies={'line_packaging': 'lowrank'}"
+    },
+    {
+      "name": "T15h packaging 原规则数值 实际 MAC 与分组核算一致",
+      "ok": true,
+      "detail": "usage.macs=1488 sum(group.macs)=1488"
+    },
+    {
+      "name": "T15h packaging 原规则数值 字节峰值与规划一致",
+      "ok": true,
+      "detail": "actual=0 planned=0"
+    },
+    {
+      "name": "T15i 产线换上未隔离的新版本 safe(r=3) → 200 且成为当前版",
+      "ok": true,
+      "detail": "HTTP 200 {\"ok\": true, \"message\": \"适配器 line_qc_iso 已替换为版本 safe-1796697075-778（秩 r=3，float64）；新请求立即生效，在途批次继续使用受理时的旧版本。\", \"adapter\": {\"adapter\": \"line_qc_iso\", \"version\": \"safe-1796697075-778\", \"rank\": 3, \"A_shap"
+    },
+    {
+      "name": "T15i2 换版恢复后批次使用 safe 版本 → 200",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "T15i2 恢复版数值一致 原序 logits 与受理版权重一致",
+      "ok": true,
+      "detail": "shape=(5, 6) max_abs_err=0.000e+00 versions={'line_qc_iso': 'safe-1796697075-778'} strategies={'line_qc_iso': 'lowrank'}"
+    },
+    {
+      "name": "T15i2 恢复版数值一致 实际 MAC 与分组核算一致",
+      "ok": true,
+      "detail": "usage.macs=1530 sum(group.macs)=1530"
+    },
+    {
+      "name": "T15i2 恢复版数值一致 字节峰值与规划一致",
+      "ok": true,
+      "detail": "actual=0 planned=0"
+    },
+    {
+      "name": "T15j 重送被隔离版的换版请求（合法形状）→ 409 隔离拒绝",
+      "ok": true,
+      "detail": "HTTP 409 code=ADAPTER_VERSION_QUARANTINED"
+    },
+    {
+      "name": "T15j2 拒绝重送后当前版仍为 safe，隔离记录保留",
+      "ok": true,
+      "detail": "current=safe-1796697075-778"
+    },
+    {
+      "name": "T15k 隔离不存在的版号 → 404 ADAPTER_NOT_FOUND",
+      "ok": true,
+      "detail": "HTTP 404"
+    },
+    {
+      "name": "T15k2 路径式隔离端点可用且对已隔离键幂等 → 200",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "T15l 解除隔离 → released 列出目标",
+      "ok": true,
+      "detail": "HTTP 200 {\"ok\": true, \"message\": \"已解除 1 条隔离记录；剩余隔离 1 条。\", \"released\": [{\"adapter\": \"line_qc_iso\", \"version\": \"bad-1796697075-778\"}], \"quarantine\": [{\"adapter\": \"line_rework\", \"version\": \"qc-bad-v1\", \"reason\": "
+    },
+    {
+      "name": "T15l2 解除后激活旧版 bad → 200（激活守卫放行未隔离版）",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "T15l3 解除隔离切回旧版后评分 200 且版号/数值一致",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "T15l3 解除后旧版数值 原序 logits 与受理版权重一致",
+      "ok": true,
+      "detail": "shape=(4, 6) max_abs_err=0.000e+00 versions={'line_qc_iso': 'bad-1796697075-778'} strategies={'line_qc_iso': 'lowrank'}"
+    },
+    {
+      "name": "T15l3 解除后旧版数值 实际 MAC 与分组核算一致",
+      "ok": true,
+      "detail": "usage.macs=1072 sum(group.macs)=1072"
+    },
+    {
+      "name": "T15l3 解除后旧版数值 字节峰值与规划一致",
+      "ok": true,
+      "detail": "actual=0 planned=0"
+    },
+    {
+      "name": "T15m 路径式 release 端点 → 200",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "T15n 产线作用域隔离别名 /admin/adapters/{name}/quarantine（体带 version）→ 200",
+      "ok": true,
+      "detail": "HTTP 200 {\"ok\": true, \"message\": \"已隔离 line_qc_iso@bad-1796697075-778，立即生效。\", \"quarantined\": [{\"adapter\": \"line_qc_iso\", \"version\": \"bad-1796697075-778\", \"reason\": \"T15n 产线作用域别名\", \"operator\": null, \"isolated_at"
+    },
+    {
+      "name": "T15o 产线作用域解除别名 /admin/adapters/{name}/unquarantine → 200",
+      "ok": true,
+      "detail": "HTTP 200 {\"ok\": true, \"message\": \"已解除 line_qc_iso@bad-1796697075-778 的隔离记录。\", \"released\": [{\"adapter\": \"line_qc_iso\", \"version\": \"bad-1796697075-778\"}], \"quarantine\": [{\"adapter\": \"line_rework\", \"version\": \"qc"
+    },
+    {
+      "name": "T16a 完成闸门 stage=completion 且 affected=slow@v1、MAC 与台账一致",
+      "ok": true,
+      "detail": "stage=completion affected=[{'adapter': 'slow_line', 'version': 'v1'}] consumed=8786944 ledger=8786944"
+    },
+    {
+      "name": "T16b 失败响应列出实际乘加数（含已执行的 slow+fast 全部 GEMM）",
+      "ok": true,
+      "detail": "consumed=8786944 planned=8786944 gemms=5"
+    },
+    {
+      "name": "T16c 部分/全部分数确已算出但被丢弃：执行矩阵有限且形状正确，错误体无 logits",
+      "ok": true,
+      "detail": "discarded shape=(520, 64)"
+    },
+    {
+      "name": "T16d 产线后来已换 v2，受影响目标仍精确为受理时的 slow@v1",
+      "ok": true,
+      "detail": "current=v2"
+    },
+    {
+      "name": "T16e 隔离后换未隔离 v2 恢复评分，版号/数值一致",
+      "ok": true,
+      "detail": "version=v2 max_abs_err=2.22e-15 macs=303104"
+    },
+    {
+      "name": "T16f 受理闸门 stage=admission、affected=fast@v1、macs_consumed=0",
+      "ok": true,
+      "detail": "stage=admission affected=[{'adapter': 'fast_line', 'version': 'v1'}]"
+    },
+    {
+      "name": "T17a 并发交错专用线登记 r=96 大低秩批",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "T17b 交错隔离请求本身 200 生效",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "T17c 24 个并发大批响应全部满足隔离不变量",
+      "ok": true,
+      "detail": "total=24 200=3(数值复核 3) 409=21(stages=['admission', 'completion']) invariant_bad=0"
+    },
+    {
+      "name": "T17d 交错隔离完成后新批稳定 409 且 macs_consumed=0（评分前）",
+      "ok": true,
+      "detail": "HTTP 409 code=ADAPTER_VERSION_QUARANTINED"
     }
   ]
 }

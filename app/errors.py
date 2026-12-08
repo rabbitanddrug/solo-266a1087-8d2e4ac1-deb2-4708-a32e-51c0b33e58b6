@@ -64,3 +64,19 @@ class BudgetInfeasible(QcError):
 
     def __init__(self, message: str, details: dict[str, Any] | None = None) -> None:
         super().__init__(message, details)
+
+
+class AdapterVersionQuarantined(QcError):
+    """批次引用的某个 ``(产线, 版号)`` 已被管理接口隔离。
+
+    隔离是进程内立即生效的行政状态：受理时闸门在评分前拒绝整批；
+    若隔离发生在批次执行期间、但早于整批结果确认，则执行器已算出的
+    部分/全部分数一律丢弃，响应中不含任何 logits，并在 ``details``
+    中列出受影响产线、版号与本批实际消耗的 MAC。
+    """
+
+    code = "ADAPTER_VERSION_QUARANTINED"
+    http_status = 409
+
+    def __init__(self, message: str, details: dict[str, Any] | None = None) -> None:
+        super().__init__(message, details)

@@ -22,7 +22,7 @@ from typing import Any
 
 import numpy as np
 
-from .errors import AdapterNotFound, VersionConflict, WeightShapeError
+from .errors import AdapterNotFound, AdapterVersionQuarantined, VersionConflict, WeightShapeError
 
 BASE_VERSION = "base-w-v1"
 
@@ -31,6 +31,35 @@ def array_fingerprint(arr: np.ndarray) -> str:
     """对 float64 字节内容做稳定指纹（用于幂等替换与排障）。"""
     raw = np.ascontiguousarray(arr, dtype=np.float64).tobytes()
     return hashlib.sha256(raw).hexdigest()[:16]
+
+
+@dataclass(frozen=True)
+class QuarantineRecord:
+    """一条 ``(产线/适配器, 版号)`` 隔离记录。
+
+    隔离是进程内立即生效的管理状态：命中该键的版本既不能被新批次评分，
+    也不能通过换版/激活接口被重新启用。记录不可变，释放隔离即从表中移除。
+    """
+
+    adapter: str
+    version: str
+    reason: str
+    operator: str | None
+    isolated_at: float
+    fingerprint: str | None = None
+
+    def to_dict(self, is_current: bool | None = None) -> dict[str, Any]:
+        data: dict[str, Any] = {
+            "adapter": self.adapter,
+            "version": self.version,
+            "reason": self.reason,
+            "operator": self.operator,
+            "isolated_at": self.isolated_at,
+            "fingerprint": self.fingerprint,
+        }
+        if is_current is not None:
+            data["is_current"] = bool(is_current)
+        return data
 
 
 @dataclass(frozen=True)
@@ -97,6 +126,8 @@ class WeightRegistry:
         self._current: dict[str, str] = {}
         # name -> 已注册版本序号，用于自动生成 v2/v3/...
         self._seq: dict[str, int] = {}
+        # (adapter, version) -> 隔离记录；管理接口写入，推理双闸门与换版/激活守卫读取。
+        self._quarantine: dict[tuple[str, str], QuarantineRecord] = {}
 
     # ------------------------------------------------------------------ 查询
     @property
@@ -133,6 +164,9 @@ class WeightRegistry:
             out: list[dict[str, Any]] = []
             for name in sorted(self._current):
                 snap = self._versions[name][self._current[name]]
+                qversions = sorted(
+                    v for (n, v) in self._quarantine if n == name
+                )
                 out.append(
                     {
                         "name": name,
@@ -143,6 +177,8 @@ class WeightRegistry:
                         "dtype": "float64",
                         "fingerprint": snap.fingerprint,
                         "versions": sorted(self._versions[name].keys()),
+                        "quarantined_versions": qversions,
+                        "quarantine_active": self._current[name] in qversions,
                     }
                 )
             return out
@@ -153,12 +189,18 @@ class WeightRegistry:
                 raise AdapterNotFound(f"未知适配器 {name!r}")
             table = self._versions[name]
             current = self._current[name]
+            qrecords = [
+                rec.to_dict(is_current=(rec.version == current))
+                for key, rec in sorted(self._quarantine.items())
+                if key[0] == name
+            ]
             return {
                 "name": name,
                 "current_version": current,
                 "base_version": self.base_version,
                 "base_shape": [self.d, self.c],
                 "versions": [s.summary() for v, s in sorted(table.items())],
+                "quarantine": qrecords,
             }
 
     def pin(self, names: list[str]) -> PinnedWeights:
@@ -187,6 +229,114 @@ class WeightRegistry:
             c=self.c,
             snapshots=snaps,
         )
+
+    # ------------------------------------------------------------------ 隔离
+    def quarantine_version(
+        self,
+        name: str,
+        version: str,
+        reason: str = "",
+        operator: str | None = None,
+    ) -> QuarantineRecord:
+        """按 ``(产线/适配器, 版号)`` 隔离一个 LoRA 版本。
+
+        * 目标版本必须已注册（隔离响应需要给出真实的产线与版号）；
+        * 重复隔离同一键是幂等的，返回既有记录，不覆盖首次原因/时间；
+        * 只改进程内状态并立即生效，不等待任何在途推理线程。
+        """
+        name = str(name)
+        version = str(version)
+        with self._lock:
+            table = self._versions.get(name)
+            if not table or version not in table:
+                available = sorted(table.keys()) if table else []
+                raise AdapterNotFound(
+                    f"无法隔离：适配器/产线 {name!r} 没有版本 {version!r}；"
+                    f"可用版本：{available}"
+                )
+            key = (name, version)
+            existing = self._quarantine.get(key)
+            if existing is not None:
+                return existing
+            snap = table[version]
+            record = QuarantineRecord(
+                adapter=name,
+                version=version,
+                reason=str(reason or ""),
+                operator=(str(operator) if operator is not None else None),
+                isolated_at=time.time(),
+                fingerprint=snap.fingerprint,
+            )
+            self._quarantine[key] = record
+            return record
+
+    def release_version(self, name: str, version: str) -> bool:
+        """解除一个版本的隔离（误判撤销/复核完成后使用）；返回是否真的移除。"""
+        with self._lock:
+            return self._quarantine.pop((str(name), str(version)), None) is not None
+
+    def get_quarantine_record(self, name: str, version: str) -> QuarantineRecord | None:
+        with self._lock:
+            return self._quarantine.get((str(name), str(version)))
+
+    def list_quarantine(self) -> list[dict[str, Any]]:
+        """全部隔离记录（按产线、隔离时间排序），带 ``is_current`` 标记。"""
+        with self._lock:
+            records = sorted(
+                self._quarantine.values(),
+                key=lambda r: (r.adapter, r.isolated_at, r.version),
+            )
+            out: list[dict[str, Any]] = []
+            for rec in records:
+                current = self._current.get(rec.adapter)
+                out.append(rec.to_dict(is_current=(current == rec.version)))
+            return out
+
+    def quarantine_count(self) -> int:
+        with self._lock:
+            return len(self._quarantine)
+
+    def is_quarantined(self, name: str, version: str) -> bool:
+        with self._lock:
+            return (str(name), str(version)) in self._quarantine
+
+    def blocked_in_pinned(self, pinned: PinnedWeights) -> list[QuarantineRecord]:
+        """返回一批钉住快照中、当前命中隔离表的记录（顺序与批次涉及的适配器一致）。"""
+        blocked: list[QuarantineRecord] = []
+        with self._lock:
+            for name, snap in pinned.snapshots.items():
+                rec = self._quarantine.get((name, snap.version))
+                if rec is not None:
+                    blocked.append(rec)
+        return blocked
+
+    def activate(self, name: str, version: str) -> AdapterSnapshot:
+        """把某条产线的当前版本切换到一个**已存在且未被隔离**的版本。
+
+        与 ``replace`` 不同，本接口不写入新权重，只切换当前版号，用于
+        “换上市未隔离的旧版本恢复评分”。目标版本被隔离时一律拒绝。
+        """
+        with self._lock:
+            table = self._versions.get(name)
+            if not table or version not in table:
+                raise AdapterNotFound(
+                    f"未知适配器 {name!r} 或版本 {version!r}；"
+                    f"可用版本：{sorted(table.keys()) if table else []}"
+                )
+            rec = self._quarantine.get((name, version))
+            if rec is not None:
+                raise AdapterVersionQuarantined(
+                    f"适配器 {name!r} 的版本 {version!r} 已被隔离"
+                    f"（原因：{rec.reason or '未填写'}），不能切换为当前版本；"
+                    "请换用未隔离的版本或通过换版接口登记新版本。",
+                    {
+                        "reason": "QUARANTINED_VERSION_ACTIVATION_BLOCKED",
+                        "quarantined": [rec.to_dict(is_current=(self._current.get(name) == version))],
+                        "affected": [{"adapter": name, "version": version}],
+                    },
+                )
+            self._current[name] = version
+            return table[version]
 
     # ------------------------------------------------------------------ 写入
     def _coerce_factors(
@@ -273,6 +423,23 @@ class WeightRegistry:
                 version = f"v{seq}"
             else:
                 version = str(version)
+                qrec = self._quarantine.get((name, version))
+                if qrec is not None:
+                    # 重送被隔离版的换版请求（无论权重是否相同、是否幂等）一律拒绝。
+                    raise AdapterVersionQuarantined(
+                        f"适配器/产线 {name!r} 的版本 {version!r} 已被质检管理隔离"
+                        f"（原因：{qrec.reason or '未填写'}）；禁止重送该版本的换版请求。"
+                        "请省略 version 自动分配新号，或使用一个未被隔离的新版号登记干净权重。",
+                        {
+                            "reason": "QUARANTINED_VERSION_REPLACE_BLOCKED",
+                            "stage": "replace",
+                            "quarantined": [
+                                qrec.to_dict(is_current=(self._current.get(name) == version))
+                            ],
+                            "affected": [{"adapter": name, "version": version}],
+                            "macs_consumed": 0,
+                        },
+                    )
                 if version in table:
                     old = table[version]
                     if old.fingerprint == fp:

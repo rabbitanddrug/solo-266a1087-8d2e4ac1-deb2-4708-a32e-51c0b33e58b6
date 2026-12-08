@@ -1,0 +1,44 @@
+{
+  "ok": false,
+  "error": {
+    "code": "ADAPTER_VERSION_QUARANTINED",
+    "message": "整批结果确认前发现本批所用版本已被隔离：slow_line@v1（原因：抽检确认该版误判（演示交错））。隔离先于整批结果确认，按隔离策略本批所有 logits 一律丢弃（即使部分或全部分数已经算出、产线随后换了版），响应不返回任何 logits。本批执行器实际用掉乘加数 MAC=8,786,944（规划核算 MAC=8,786,944）。请换用未隔离版本后重送。",
+    "details": {
+      "reason": "QUARANTINED_VERSION_BEFORE_RESULT_CONFIRM",
+      "stage": "completion",
+      "quarantined": [
+        {
+          "adapter": "slow_line",
+          "version": "v1",
+          "reason": "抽检确认该版误判（演示交错）",
+          "operator": null,
+          "isolated_at": 1796696399.628456,
+          "fingerprint": "75e80a077fd9aa62-b8d2a22196b1d79c",
+          "is_current": false
+        }
+      ],
+      "affected": [
+        {
+          "adapter": "slow_line",
+          "version": "v1"
+        }
+      ],
+      "affected_lines": [
+        "slow_line"
+      ],
+      "affected_versions": [
+        {
+          "adapter": "slow_line",
+          "version": "v1"
+        }
+      ],
+      "macs_consumed": 8786944,
+      "mac_count_consumed": 8786944,
+      "macs_planned": 8786944,
+      "batch_item_count": 520,
+      "gemm_count": 5,
+      "elapsed_ms": 5.224,
+      "response_contains_logits": false
+    }
+  }
+}

@@ -46,7 +46,7 @@ import yaml  # noqa: E402
 
 from app.costs import GroupSpec, plan_batch  # noqa: E402
 from app.engine import execute_batch  # noqa: E402
-from app.errors import BudgetInfeasible  # noqa: E402
+from app.errors import AdapterVersionQuarantined, BudgetInfeasible  # noqa: E402
 from app.weights import WeightRegistry, load_registry  # noqa: E402
 
 REPORTS = ROOT / "reports"
@@ -600,6 +600,13 @@ def main() -> int:
               proc.returncode == 0 and "CLIENT_OK budget" in proc.stdout,
               (proc.stdout[-500:] + proc.stderr[-300:]).replace("\n", " | ")[:700])
 
+        proc = subprocess.run(["/usr/bin/python3", str(client), "--base-url", base,
+                               "--quarantine-demo"],
+                              capture_output=True, text=True, timeout=180)
+        check("T13c client --quarantine-demo 隔离/混批拒绝/换版恢复走查退出 0",
+              proc.returncode == 0 and "QUARANTINE_DEMO_OK" in proc.stdout,
+              (proc.stdout[-700:] + proc.stderr[-300:]).replace("\n", " | ")[:900])
+
         # ---- 14. Docker Compose / Dockerfile 静态核对（本沙箱无 docker 守护进程）----
         try:
             compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
@@ -618,6 +625,371 @@ def main() -> int:
                   and "fastapi==" in (ROOT / "requirements.txt").read_text(), "")
         except Exception as exc:  # noqa: BLE001
             check("T14 Docker 清单静态核对", False, repr(exc))
+
+        # ---- 15. 版本隔离管理 API（HTTP 端到端；专用测试线 + 每次运行唯一版号，可重复执行）----
+        run_tag = f"{int(time.time())}-{os.getpid()}"
+        QLINE = "line_qc_iso"
+        QBAD = f"bad-{run_tag}"
+        QSAFE = f"safe-{run_tag}"
+        qrng = np.random.default_rng(31337)
+        qr_bad, qr_safe = 2, 3
+        QA_bad = (qrng.standard_normal((D, qr_bad)) * 0.25).astype(np.float64)
+        QB_bad = (qrng.standard_normal((qr_bad, C)) * 0.25).astype(np.float64)
+
+        # 静态面核对：新路由与客户端模式都在交付物中。
+        api_src = (ROOT / "app" / "api.py").read_text(encoding="utf-8")
+        client_src = (ROOT / "examples" / "client.py").read_text(encoding="utf-8")
+        check("T15a 代码包含隔离管理路由与客户端 --quarantine-demo",
+              '"/admin/quarantine"' in api_src and "quarantine_version" in api_src
+              and "--quarantine-demo" in client_src, "")
+
+        st, resp = http_request("POST", base + f"/admin/adapters/{QLINE}/replace",
+                                {"A": QA_bad.tolist(), "B": QB_bad.tolist(),
+                                 "rank": qr_bad, "version": QBAD})
+        check("T15b 专用隔离测试线登记坏版本（replace 可注册新产线）",
+              st == 200 and resp.get("ok") and resp["adapter"]["version"] == QBAD,
+              f"HTTP {st} {json.dumps(resp, ensure_ascii=False)[:300]}")
+        known.setdefault(QLINE, {})[QBAD] = (QA_bad.copy(), QB_bad.copy())
+
+        st, resp = http_request("POST", base + "/admin/quarantine",
+                                {"adapter": QLINE, "version": QBAD,
+                                 "reason": "selfcheck 抽检确认误判", "operator": "selfcheck"})
+        check("T15c POST /admin/quarantine 按产线+版号隔离并回显记录",
+              st == 200 and resp.get("ok")
+              and resp["quarantined"][0]["adapter"] == QLINE
+              and resp["quarantined"][0]["version"] == QBAD
+              and resp["quarantined"][0]["reason"] == "selfcheck 抽检确认误判"
+              and resp["quarantined"][0]["operator"] == "selfcheck",
+              f"HTTP {st} {json.dumps(resp, ensure_ascii=False)[:300]}")
+
+        st, resp = http_request("GET", base + "/admin/quarantine")
+        qkeys = {(q["adapter"], q["version"]) for q in resp.get("quarantine", [])}
+        check("T15d GET /admin/quarantine 列出隔离键",
+              st == 200 and (QLINE, QBAD) in qkeys,
+              f"count={resp.get('count')} keys={sorted(qkeys)[:12]}")
+
+        st, health = http_request("GET", base + "/health")
+        hq = health.get("quarantine", {})
+        hadapter = next((a for a in health.get("adapters", []) if a["name"] == QLINE), {})
+        check("T15e /health 带隔离表，适配器标注 quarantined_versions/is_current",
+              st == 200 and hq.get("count", 0) >= 1
+              and (QLINE, QBAD) in {(q["adapter"], q["version"]) for q in hq.get("items", [])}
+              and QBAD in hadapter.get("quarantined_versions", [])
+              and any(q.get("is_current") for q in hq.get("items", [])
+                      if q["adapter"] == QLINE and q["version"] == QBAD),
+              f"qcount={hq.get('count')} qv={hadapter.get('quarantined_versions')}")
+
+        qfeats_bad = [qrng.normal(size=D) * 0.8 for _ in range(6)]
+        qbody = {"items": [{"features": f.tolist(), "adapter": QLINE} for f in qfeats_bad],
+                 "mac_budget": 10**12, "weight_bytes_budget": 10**9}
+        st, resp = http_request("POST", base + "/infer", qbody)
+        err = resp.get("error", {})
+        det = err.get("details", {})
+        check("T15f 隔离版本的新批 → 409（评分前拒绝、无 logits、带产线/版号/MAC=0）",
+              st == 409 and err.get("code") == "ADAPTER_VERSION_QUARANTINED"
+              and det.get("stage") == "admission"
+              and det.get("affected") == [{"adapter": QLINE, "version": QBAD}]
+              and det.get("macs_consumed") == 0
+              and "logits" not in resp
+              and det.get("response_contains_logits") is False,
+              f"HTTP {st} code={err.get('code')} det={json.dumps(det, ensure_ascii=False)[:400]}")
+
+        qfeats_p = [rng.normal(size=D) * 0.8 for _ in range(3)]
+        mixed = {
+            "items": [{"features": f.tolist(), "adapter": QLINE} for f in qfeats_bad[:3]]
+            + [{"features": f.tolist(), "adapter": "line_packaging"} for f in qfeats_p],
+            "mac_budget": 10**12, "weight_bytes_budget": 10**9,
+        }
+        st, resp = http_request("POST", base + "/infer", mixed)
+        det = resp.get("error", {}).get("details", {})
+        check("T15g 混批含隔离版本 → 整批 409，affected 只列被隔离目标（干净线不受牵连）",
+              st == 409 and resp.get("error", {}).get("code") == "ADAPTER_VERSION_QUARANTINED"
+              and det.get("affected") == [{"adapter": QLINE, "version": QBAD}]
+              and det.get("macs_consumed") == 0,
+              f"HTTP {st} affected={det.get('affected')}")
+
+        clean_body = {"items": [{"features": f.tolist(), "adapter": "line_packaging"}
+                                for f in qfeats_p],
+                      "mac_budget": 10**12, "weight_bytes_budget": 10**9}
+        st, resp = http_request("POST", base + "/infer", clean_body)
+        check("T15h 未用到隔离版本的 packaging 批次按原规则 200 评分",
+              st == 200 and resp.get("ok") and resp["item_count"] == 3, f"HTTP {st}")
+        if st == 200:
+            verify_response("T15h packaging 原规则数值", st, resp, qfeats_p,
+                            ["line_packaging"] * len(qfeats_p), known, W, C)
+
+        QA_safe = (qrng.standard_normal((D, qr_safe)) * 0.25).astype(np.float64)
+        QB_safe = (qrng.standard_normal((qr_safe, C)) * 0.25).astype(np.float64)
+        st, resp = http_request("POST", base + f"/admin/adapters/{QLINE}/replace",
+                                {"A": QA_safe.tolist(), "B": QB_safe.tolist(),
+                                 "rank": qr_safe, "version": QSAFE})
+        check("T15i 产线换上未隔离的新版本 safe(r=3) → 200 且成为当前版",
+              st == 200 and resp.get("ok") and resp["adapter"]["version"] == QSAFE
+              and resp["adapter"]["rank"] == qr_safe,
+              f"HTTP {st} {json.dumps(resp, ensure_ascii=False)[:200]}")
+        if st == 200:
+            known[QLINE][QSAFE] = (QA_safe.copy(), QB_safe.copy())
+            qfeats_ok = [qrng.normal(size=D) * 0.8 for _ in range(5)]
+            st, resp = http_request("POST", base + "/infer",
+                                    {"items": [{"features": f.tolist(), "adapter": QLINE}
+                                               for f in qfeats_ok],
+                                     "mac_budget": 10**12, "weight_bytes_budget": 10**9})
+            check("T15i2 换版恢复后批次使用 safe 版本 → 200",
+                  st == 200 and resp.get("versions", {}).get(QLINE) == QSAFE, f"HTTP {st}")
+            if st == 200:
+                verify_response("T15i2 恢复版数值一致", st, resp, qfeats_ok,
+                                [QLINE] * len(qfeats_ok), known, W, C)
+
+        zero_A = np.zeros((D, qr_bad))
+        zero_B = np.zeros((qr_bad, C))
+        st, resp = http_request("POST", base + f"/admin/adapters/{QLINE}/replace",
+                                {"A": zero_A.tolist(), "B": zero_B.tolist(),
+                                 "rank": qr_bad, "version": QBAD})
+        check("T15j 重送被隔离版的换版请求（合法形状）→ 409 隔离拒绝",
+              st == 409 and resp.get("error", {}).get("code") == "ADAPTER_VERSION_QUARANTINED"
+              and resp.get("error", {}).get("details", {}).get("reason")
+              == "QUARANTINED_VERSION_REPLACE_BLOCKED",
+              f"HTTP {st} code={resp.get('error', {}).get('code')}")
+        st, detail = http_request("GET", base + f"/adapters/{QLINE}")
+        check("T15j2 拒绝重送后当前版仍为 safe，隔离记录保留",
+              st == 200 and detail["adapter"]["current_version"] == QSAFE
+              and {q["version"] for q in detail["adapter"].get("quarantine", [])} == {QBAD},
+              f"current={detail.get('adapter', {}).get('current_version')}")
+
+        st, resp = http_request("POST", base + "/admin/quarantine",
+                                {"adapter": QLINE, "version": "ghost-v9"})
+        check("T15k 隔离不存在的版号 → 404 ADAPTER_NOT_FOUND",
+              st == 404 and resp.get("error", {}).get("code") == "ADAPTER_NOT_FOUND", f"HTTP {st}")
+        st, resp = http_request("POST",
+                                base + f"/admin/adapters/{QLINE}/versions/{QBAD}/isolate", {})
+        check("T15k2 路径式隔离端点可用且对已隔离键幂等 → 200",
+              st == 200 and resp.get("ok"), f"HTTP {st}")
+
+        st, resp = http_request("POST", base + "/admin/quarantine/release",
+                                {"adapter": QLINE, "version": QBAD})
+        check("T15l 解除隔离 → released 列出目标",
+              st == 200 and {"adapter": QLINE, "version": QBAD} in resp.get("released", []),
+              f"HTTP {st} {json.dumps(resp, ensure_ascii=False)[:200]}")
+        st, resp = http_request("POST", base + f"/admin/adapters/{QLINE}/activate",
+                                {"version": QBAD})
+        check("T15l2 解除后激活旧版 bad → 200（激活守卫放行未隔离版）",
+              st == 200 and resp.get("ok")
+              and resp.get("current", {}).get("current_version") == QBAD, f"HTTP {st}")
+        qfeats_old = [qrng.normal(size=D) * 0.8 for _ in range(4)]
+        st, resp = http_request("POST", base + "/infer",
+                               {"items": [{"features": f.tolist(), "adapter": QLINE}
+                                          for f in qfeats_old],
+                                "mac_budget": 10**12})
+        check("T15l3 解除隔离切回旧版后评分 200 且版号/数值一致",
+              st == 200 and resp.get("versions", {}).get(QLINE) == QBAD, f"HTTP {st}")
+        if st == 200:
+            verify_response("T15l3 解除后旧版数值", st, resp, qfeats_old,
+                            [QLINE] * len(qfeats_old), known, W, C)
+        st, resp = http_request("POST",
+                                base + f"/admin/adapters/{QLINE}/versions/{QBAD}/release")
+        check("T15m 路径式 release 端点 → 200", st == 200 and resp.get("ok"), f"HTTP {st}")
+
+        st, resp = http_request("POST", base + f"/admin/adapters/{QLINE}/quarantine",
+                                {"version": QBAD, "reason": "T15n 产线作用域别名"})
+        check("T15n 产线作用域隔离别名 /admin/adapters/{name}/quarantine（体带 version）→ 200",
+              st == 200 and resp.get("ok")
+              and resp["quarantined"][0]["adapter"] == QLINE
+              and resp["quarantined"][0]["version"] == QBAD
+              and resp["quarantined"][0]["is_current"] is True,
+              f"HTTP {st} {json.dumps(resp, ensure_ascii=False)[:200]}")
+        st, resp = http_request("POST", base + f"/admin/adapters/{QLINE}/unquarantine",
+                                {"version": QBAD})
+        check("T15o 产线作用域解除别名 /admin/adapters/{name}/unquarantine → 200",
+              st == 200 and resp.get("ok")
+              and {"adapter": QLINE, "version": QBAD} in resp.get("released", []),
+              f"HTTP {st} {json.dumps(resp, ensure_ascii=False)[:200]}")
+
+        # ---- 16. 确定性“隔离 × 混批执行”交错（进程内：组开始回调中注入隔离+换版）----
+        import app.api as api_mod  # noqa: E402
+
+        D3, C3 = 256, 64
+        R_SLOW, N_SLOW, N_FAST = 16, 512, 8
+        irng = np.random.default_rng(20261208)
+        W3 = (irng.standard_normal((D3, C3)) * 0.3).astype(np.float64)
+        reg3 = WeightRegistry(W3)
+        A_slow = (irng.standard_normal((D3, R_SLOW)) * 0.2).astype(np.float64)
+        B_slow = (irng.standard_normal((R_SLOW, C3)) * 0.2).astype(np.float64)
+        reg3.register_initial("slow_line", A_slow, B_slow, version="v1")
+        A_fast = (irng.standard_normal((D3, 2)) * 0.2).astype(np.float64)
+        B_fast = (irng.standard_normal((2, C3)) * 0.2).astype(np.float64)
+        reg3.register_initial("fast_line", A_fast, B_fast, version="v1")
+        X_slow = (irng.standard_normal((N_SLOW, D3)) * 0.1).astype(np.float64)
+        X_fast = (irng.standard_normal((N_FAST, D3)) * 0.1).astype(np.float64)
+
+        real_exec3 = api_mod.execute_batch
+        cap3: dict[str, object] = {}
+
+        def patched_exec3(*, pinned, plan, features_by_adapter, total_items, progress=None):
+            def cb(event, gp, **info):
+                if event == "group_start" and getattr(gp, "adapter", None) == "slow_line":
+                    # 混批第一个大组刚开始：隔离受理时钉住的 slow@v1，同时把产线换到 v2。
+                    reg3.quarantine_version("slow_line", "v1", reason="T16 交错隔离")
+                    A2 = (irng.standard_normal((D3, 8)) * 0.2).astype(np.float64)
+                    B2 = (irng.standard_normal((8, C3)) * 0.2).astype(np.float64)
+                    reg3.replace("slow_line", A2, B2, version="v2")
+                if progress is not None:
+                    progress(event, gp, **info)
+
+            ex = real_exec3(pinned=pinned, plan=plan,
+                            features_by_adapter=features_by_adapter,
+                            total_items=total_items, progress=cb)
+            cap3["exec"] = ex
+            return ex
+
+        api_mod.execute_batch = patched_exec3
+        q_exc: AdapterVersionQuarantined | None = None
+        try:
+            items16 = [{"features": X_slow[i].tolist(), "adapter": "slow_line"}
+                       for i in range(N_SLOW)]
+            items16 += [{"features": X_fast[i].tolist(), "adapter": "fast_line"}
+                        for i in range(N_FAST)]
+            try:
+                handle_infer({"items": items16, "mac_budget": 10**15,
+                              "weight_bytes_budget": 10**12, "strategy": "auto"}, reg3)
+                check("T16a 执行中隔离先于结果确认 → 整批抛隔离错误（不返回 logits）",
+                      False, "handle_infer 未抛 AdapterVersionQuarantined")
+            except AdapterVersionQuarantined as exc:
+                q_exc = exc
+                d16 = exc.details
+                ex16 = cap3.get("exec")
+                mac_ledger_ok = ex16 is not None and d16["macs_consumed"] == ex16.macs
+                check("T16a 完成闸门 stage=completion 且 affected=slow@v1、MAC 与台账一致",
+                      d16.get("stage") == "completion"
+                      and d16.get("affected") == [{"adapter": "slow_line", "version": "v1"}]
+                      and mac_ledger_ok,
+                      f"stage={d16.get('stage')} affected={d16.get('affected')} "
+                      f"consumed={d16.get('macs_consumed')} ledger={getattr(ex16, 'macs', None)}")
+                check("T16b 失败响应列出实际乘加数（含已执行的 slow+fast 全部 GEMM）",
+                      isinstance(d16.get("macs_consumed"), int) and d16["macs_consumed"] > 0
+                      and d16["macs_consumed"] == d16.get("macs_planned")
+                      and d16.get("gemm_count") == len(ex16.gemm_events),
+                      f"consumed={d16.get('macs_consumed')} planned={d16.get('macs_planned')} "
+                      f"gemms={d16.get('gemm_count')}")
+                check("T16c 部分/全部分数确已算出但被丢弃：执行矩阵有限且形状正确，错误体无 logits",
+                      ex16 is not None
+                      and ex16.logits.shape == (N_SLOW + N_FAST, C3)
+                      and bool(np.all(np.isfinite(ex16.logits)))
+                      and d16.get("response_contains_logits") is False,
+                      f"discarded shape={getattr(ex16, 'logits', None).shape if ex16 else None}")
+                check("T16d 产线后来已换 v2，受影响目标仍精确为受理时的 slow@v1",
+                      reg3.current_version("slow_line") == "v2"
+                      and reg3.is_quarantined("slow_line", "v1"),
+                      f"current={reg3.current_version('slow_line')}")
+        finally:
+            api_mod.execute_batch = real_exec3
+
+        X2 = (irng.standard_normal((16, D3)) * 0.1).astype(np.float64)
+        out16 = handle_infer(
+            {"items": [{"features": X2[i].tolist(), "adapter": "slow_line"} for i in range(16)],
+             "mac_budget": 10**15}, reg3)
+        snap_v2 = reg3.get("slow_line", "v2")
+        ref16 = X2 @ ((snap_v2.A @ snap_v2.B) + reg3.W)
+        err16 = float(np.max(np.abs(np.asarray(out16["logits"]) - ref16)))
+        check("T16e 隔离后换未隔离 v2 恢复评分，版号/数值一致",
+              out16["versions"]["slow_line"] == "v2" and err16 < 1e-8,
+              f"version={out16['versions']['slow_line']} max_abs_err={err16:.2e} macs={out16['macs']}")
+
+        reg3.quarantine_version("fast_line", "v1", reason="T16 受理闸门")
+        try:
+            handle_infer(
+                {"items": items16[:16]
+                 + [{"features": X_fast[i].tolist(), "adapter": "fast_line"}
+                    for i in range(N_FAST)],
+                 "mac_budget": 10**15}, reg3)
+            check("T16f 受理闸门拦截含新隔离版本的混批", False, "未抛错")
+        except AdapterVersionQuarantined as exc:
+            d16f = exc.details
+            check("T16f 受理闸门 stage=admission、affected=fast@v1、macs_consumed=0",
+                  d16f.get("stage") == "admission"
+                  and d16f.get("affected") == [{"adapter": "fast_line", "version": "v1"}]
+                  and d16f.get("macs_consumed") == 0,
+                  f"stage={d16f.get('stage')} affected={d16f.get('affected')}")
+
+        # ---- 17. HTTP 并发交错压测：大批推理与一次隔离同时进行，逐响应核对不变量 ----
+        RACE = "line_qc_race"
+        RACE_V = f"race-{run_tag}"
+        rrace = np.random.default_rng(424242)
+        rr_rank = 96
+        A_r = (rrace.standard_normal((D, rr_rank)) * 0.25).astype(np.float64)
+        B_r = (rrace.standard_normal((rr_rank, C)) * 0.25).astype(np.float64)
+        st, resp = http_request("POST", base + f"/admin/adapters/{RACE}/replace",
+                                {"A": A_r.tolist(), "B": B_r.tolist(),
+                                 "rank": rr_rank, "version": RACE_V})
+        check("T17a 并发交错专用线登记 r=96 大低秩批", st == 200 and resp.get("ok"),
+              f"HTTP {st}")
+        known.setdefault(RACE, {})[RACE_V] = (A_r.copy(), B_r.copy())
+
+        n_race = 2048
+        race_feats = [rrace.normal(size=D) * 0.8 for _ in range(n_race)]
+        race_body = {
+            "items": [{"features": f.tolist(), "adapter": RACE} for f in race_feats],
+            "mac_budget": 10**15, "weight_bytes_budget": 10**12, "strategy": "lowrank",
+        }
+        race_results: list[dict] = []
+        race_lock = threading.Lock()
+
+        def race_worker(tid: int) -> None:
+            for b in range(3):
+                stt, rrsp = http_request("POST", base + "/infer", race_body, timeout=240)
+                with race_lock:
+                    race_results.append({"tid": tid, "b": b, "status": stt, "resp": rrsp})
+
+        race_pool = ThreadPoolExecutor(max_workers=8)
+        race_futs = [race_pool.submit(race_worker, t) for t in range(8)]
+        time.sleep(0.1)  # 让首轮 8 个大批进入服务端执行
+        st_iso, resp_iso = http_request("POST", base + "/admin/quarantine",
+                                        {"adapter": RACE, "version": RACE_V,
+                                         "reason": "T17 并发交错"})
+        iso_http_ok = st_iso == 200 and resp_iso.get("ok")
+        for fut in race_futs:
+            fut.result(timeout=300)
+        race_pool.shutdown(wait=True)
+
+        n200 = n409 = bad_inv = numeric_ok = 0
+        stages_seen: set[str] = set()
+        for wr in race_results:
+            stt, rrsp = wr["status"], wr["resp"]
+            if stt == 200 and rrsp.get("ok"):
+                n200 += 1
+                if rrsp.get("versions", {}).get(RACE) != RACE_V:
+                    bad_inv += 1
+                    continue
+                ref_race = build_reference(
+                    race_feats, [RACE] * n_race, {RACE: RACE_V},
+                    {RACE: "lowrank"}, known, W, C)
+                logits_r = np.asarray(rrsp["logits"], dtype=np.float64)
+                if logits_r.shape != ref_race.shape or \
+                        float(np.max(np.abs(logits_r - ref_race))) > 1e-8:
+                    bad_inv += 1
+                else:
+                    numeric_ok += 1
+            elif stt == 409 and rrsp.get("error", {}).get("code") == "ADAPTER_VERSION_QUARANTINED":
+                n409 += 1
+                det = rrsp["error"].get("details", {})
+                stages_seen.add(det.get("stage", "?"))
+                if (det.get("affected") != [{"adapter": RACE, "version": RACE_V}]
+                        or not isinstance(det.get("macs_consumed"), int)
+                        or "logits" in rrsp):
+                    bad_inv += 1
+            else:
+                bad_inv += 1
+        check("T17b 交错隔离请求本身 200 生效", iso_http_ok, f"HTTP {st_iso}")
+        check("T17c 24 个并发大批响应全部满足隔离不变量",
+              len(race_results) == 24 and bad_inv == 0,
+              f"total={len(race_results)} 200={n200}(数值复核 {numeric_ok}) "
+              f"409={n409}(stages={sorted(stages_seen)}) invariant_bad={bad_inv}")
+        st, resp = http_request("POST", base + "/infer",
+                                {"items": [{"features": [0.1] * D, "adapter": RACE}],
+                                 "mac_budget": 10**12})
+        check("T17d 交错隔离完成后新批稳定 409 且 macs_consumed=0（评分前）",
+              st == 409 and resp.get("error", {}).get("code") == "ADAPTER_VERSION_QUARANTINED"
+              and resp.get("error", {}).get("details", {}).get("macs_consumed") == 0,
+              f"HTTP {st} code={resp.get('error', {}).get('code')}")
 
     finally:
         if server_proc is not None:

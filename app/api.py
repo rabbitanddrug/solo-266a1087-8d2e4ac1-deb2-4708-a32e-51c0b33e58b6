@@ -46,12 +46,13 @@ from .costs import GroupSpec, plan_batch
 from .engine import execute_batch
 from .errors import (
     AdapterNotFound,
+    AdapterVersionQuarantined,
     FeatureInvalid,
     QcError,
     RequestParseError,
     WeightShapeError,
 )
-from .weights import WeightRegistry, load_registry
+from .weights import QuarantineRecord, WeightRegistry, load_registry
 
 # 进程启动时加载一次本地 float64 样例权重；换版只改内存中的版本表。
 registry: WeightRegistry = load_registry(WEIGHTS_DIR)
@@ -212,6 +213,119 @@ def _parse_factor_matrix(value: Any, name: str) -> np.ndarray:
 
 
 # ---------------------------------------------------------------------------
+# 版本隔离（质检管理）
+# ---------------------------------------------------------------------------
+def _quarantine_error(
+    reg: WeightRegistry,
+    records: list[QuarantineRecord],
+    *,
+    stage: str,
+    macs_consumed: int,
+    macs_planned: int | None = None,
+    item_count: int | None = None,
+    gemm_count: int | None = None,
+    elapsed_ms: float | None = None,
+) -> AdapterVersionQuarantined:
+    """构造隔离拒绝响应：列出受影响产线/版号与本批实际用掉的乘加数。"""
+    qitems: list[dict[str, Any]] = []
+    affected: list[dict[str, str]] = []
+    for rec in records:
+        try:
+            current = reg.current_version(rec.adapter)
+        except AdapterNotFound:
+            current = None
+        qitems.append(rec.to_dict(is_current=(current == rec.version)))
+        affected.append({"adapter": rec.adapter, "version": rec.version})
+
+    targets_text = "、".join(
+        f"{r.adapter}@{r.version}" + (f"（原因：{r.reason}）" if r.reason else "")
+        for r in records
+    )
+    if stage == "admission":
+        message = (
+            "整批在评分前被版本隔离闸门拒绝：本批受理时钉住的版本中，"
+            f"{len(records)} 个（产线, 版号）已被质检员隔离：{targets_text}。"
+            "隔离在本进程内立即生效，本批未进入评分、未产生任何 logits；"
+            f"本批实际消耗乘加数 MAC={macs_consumed:,}（评分前拒绝，尚无矩阵乘执行）。"
+            "请将相关产线换版/激活到未隔离版本后重送；重送被隔离版的换版请求仍会被拒绝。"
+        )
+        reason_code = "QUARANTINED_VERSION_BEFORE_SCORING"
+    elif stage == "replace":
+        message = (
+            "换版请求被隔离守卫拒绝：目标版本 "
+            f"{targets_text} 已处于隔离状态；重送被隔离版的换版/激活请求一律拒绝，"
+            "即使权重与已有快照完全相同（幂等重送）也不例外。"
+            "请省略 version 自动分配新号，或登记/切换到一个未被隔离的新版本。"
+        )
+        reason_code = "QUARANTINED_VERSION_REPLACE_BLOCKED"
+    else:
+        message = (
+            "整批结果确认前发现本批所用版本已被隔离："
+            f"{targets_text}。隔离先于整批结果确认，按隔离策略本批所有 logits 一律丢弃"
+            "（即使部分或全部分数已经算出、产线随后换了版），响应不返回任何 logits。"
+            f"本批执行器实际用掉乘加数 MAC={macs_consumed:,}"
+            + (f"（规划核算 MAC={macs_planned:,}）" if macs_planned is not None else "")
+            + "。请换用未隔离版本后重送。"
+        )
+        reason_code = "QUARANTINED_VERSION_BEFORE_RESULT_CONFIRM"
+
+    details: dict[str, Any] = {
+        "reason": reason_code,
+        "stage": stage,
+        "quarantined": qitems,
+        "affected": affected,
+        "affected_lines": [r.adapter for r in records],
+        "affected_versions": [{"adapter": r.adapter, "version": r.version} for r in records],
+        "macs_consumed": int(macs_consumed),
+        "mac_count_consumed": int(macs_consumed),
+        "macs_planned": macs_planned,
+        "batch_item_count": item_count,
+        "gemm_count": gemm_count,
+        "elapsed_ms": elapsed_ms,
+        "response_contains_logits": False,
+    }
+    return AdapterVersionQuarantined(message, details)
+
+
+def _parse_quarantine_targets(payload: dict[str, Any]) -> list[tuple[str, str, str, str | None]]:
+    """从隔离/解除请求体解析目标列表。
+
+    支持单目标 ``{adapter|line|..., version|...}`` 与批量
+    ``{"targets": [{"adapter":..., "version":...}, ...]}``；
+    顶层 ``reason`` / ``operator`` 作为批量默认值。
+    """
+    reason = payload.get("reason") or payload.get("note") or payload.get("comment") or ""
+    operator = payload.get("operator") or payload.get("inspector") or payload.get("by")
+    if operator is not None and not isinstance(operator, str):
+        operator = str(operator)
+    reason = str(reason)
+
+    raw_targets = payload.get("targets")
+    if raw_targets is None:
+        raw_targets = [payload]
+    if not isinstance(raw_targets, list) or not raw_targets:
+        raise RequestParseError(
+            "隔离请求需要目标 {\"adapter\": 产线名, \"version\": 版号}，"
+            "或批量 {\"targets\": [{\"adapter\":..., \"version\":...}, ...]}"
+        )
+
+    targets: list[tuple[str, str, str, str | None]] = []
+    for i, t in enumerate(raw_targets):
+        if not isinstance(t, dict):
+            raise RequestParseError(f"targets[{i}] 必须是对象，收到 {type(t).__name__}")
+        name = _pick(t, ADAPTER_KEYS)
+        version = _pick(t, ("version", "version_id", "ver", "rev"))
+        if not isinstance(name, str) or not name.strip():
+            raise RequestParseError(f"targets[{i}] 缺少产线/适配器名（字段 adapter/line）")
+        if version is None or not isinstance(version, str) or not version.strip():
+            raise RequestParseError(f"targets[{i}]（adapter={name!r}）缺少版号 version")
+        t_reason = t.get("reason") or t.get("note") or reason
+        t_operator = t.get("operator") or t.get("inspector") or operator
+        targets.append((name.strip(), version.strip(), str(t_reason or ""), t_operator))
+    return targets
+
+
+# ---------------------------------------------------------------------------
 # 核心处理（便于自测直接调用）
 # ---------------------------------------------------------------------------
 def handle_infer(body: dict[str, Any], reg: WeightRegistry = registry) -> dict[str, Any]:
@@ -228,6 +342,13 @@ def handle_infer(body: dict[str, Any], reg: WeightRegistry = registry) -> dict[s
 
     # 受理时刻钉住本批全部适配器的当前版本——之后的换版与本批无关。
     pinned = reg.pin(adapter_names)
+
+    # 隔离闸门 1（评分前）：钉住的任一版号已被隔离 → 整批拒绝，不做任何推理计算。
+    blocked = reg.blocked_in_pinned(pinned)
+    if blocked:
+        raise _quarantine_error(
+            reg, blocked, stage="admission", macs_consumed=0, item_count=len(items)
+        )
 
     # 按适配器合批，同时保留每个组在原请求中的下标顺序。
     order: list[str] = []
@@ -275,6 +396,22 @@ def handle_infer(body: dict[str, Any], reg: WeightRegistry = registry) -> dict[s
         features_by_adapter=features_by_adapter,
         total_items=len(items),
     )
+
+    # 隔离闸门 2（整批结果确认前）：执行期间该 (产线,版号) 可能刚被隔离
+    # （甚至产线已换版）。只要隔离先于结果确认，已算出的 logits 全部丢弃，
+    # 抛出隔离错误（响应无 logits），并如实带回执行器实际消耗的 MAC。
+    blocked = reg.blocked_in_pinned(pinned)
+    if blocked:
+        raise _quarantine_error(
+            reg,
+            blocked,
+            stage="completion",
+            macs_consumed=execution.macs,
+            macs_planned=plan.macs,
+            item_count=len(items),
+            gemm_count=len(execution.gemm_events),
+            elapsed_ms=round(execution.elapsed_ms, 4),
+        )
 
     versions = {name: pinned.adapter(name).version for name in order}
     item_versions = [versions[it["adapter"]] for it in items]
@@ -333,6 +470,7 @@ def handle_infer(body: dict[str, Any], reg: WeightRegistry = registry) -> dict[s
 # ---------------------------------------------------------------------------
 @app.get("/health")
 def health() -> dict[str, Any]:
+    quarantine = registry.list_quarantine()
     return {
         "status": "ok",
         "service": "qc-lora-batch",
@@ -344,6 +482,7 @@ def health() -> dict[str, Any]:
             "dtype": "float64",
         },
         "adapters": registry.list_adapters(),
+        "quarantine": {"count": len(quarantine), "items": quarantine},
     }
 
 
@@ -360,6 +499,17 @@ def get_adapter(name: str) -> dict[str, Any]:
 def _replace_adapter(name: str, payload: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise RequestParseError("替换请求体必须是 JSON 对象，包含 A 与 B 两个二维数组")
+    # 隔离守卫（最早闸门）：显式重送被隔离版号的换版请求，无论权重是否合法/
+    # 是否幂等，都直接返回隔离拒绝，不进入权重解析与注册表写入。
+    explicit_version = payload.get("version")
+    if explicit_version is not None:
+        if not isinstance(explicit_version, str):
+            raise RequestParseError("version 必须是字符串")
+        qrec = registry.get_quarantine_record(name, explicit_version)
+        if qrec is not None:
+            raise _quarantine_error(
+                registry, [qrec], stage="replace", macs_consumed=0
+            )
     A = _parse_factor_matrix(payload.get("A"), "A")
     B = _parse_factor_matrix(payload.get("B"), "B")
     explicit_rank = payload.get("rank")
@@ -390,6 +540,149 @@ def replace_adapter(name: str, payload: dict = Body(...)) -> dict[str, Any]:
     return _replace_adapter(name, payload)
 
 
+@app.post("/admin/adapters/{name}/activate")
+@app.post("/adapters/{name}/activate")
+def activate_adapter(name: str, payload: dict = Body(...)) -> dict[str, Any]:
+    """把产线当前版切换到已注册的未隔离版本（换版恢复的另一条路径）。"""
+    if not isinstance(payload, dict):
+        raise RequestParseError("激活请求体必须是 JSON 对象，包含 version 字段")
+    version = payload.get("version") or payload.get("version_id") or payload.get("ver")
+    if not isinstance(version, str) or not version.strip():
+        raise RequestParseError("激活请求需要字符串字段 version（要切换到的已注册版号）")
+    snap = registry.activate(name, version.strip())
+    return {
+        "ok": True,
+        "message": f"产线 {name} 已切换到未隔离版本 {snap.version}（秩 r={snap.rank}）；"
+        "新批次立即使用该版本评分。",
+        "adapter": snap.summary(),
+        "current": registry.adapter_detail(name),
+    }
+
+
+# ---------------------------------------------------------------------------
+# 版本隔离管理 API
+# ---------------------------------------------------------------------------
+@app.get("/admin/quarantine")
+@app.get("/admin/quarantine/list")
+@app.get("/admin/isolate")
+def list_quarantine() -> dict[str, Any]:
+    items = registry.list_quarantine()
+    return {"ok": True, "count": len(items), "quarantine": items}
+
+
+@app.post("/admin/quarantine")
+@app.post("/admin/quarantine/isolate")
+@app.post("/admin/isolate")
+def quarantine_versions(payload: dict = Body(...)) -> dict[str, Any]:
+    """按产线 + 版号隔离 LoRA 版本；进程内立即生效，不等待在途推理。"""
+    targets = _parse_quarantine_targets(payload)
+    records = [
+        registry.quarantine_version(name, version, reason=reason, operator=operator)
+        for name, version, reason, operator in targets
+    ]
+    return {
+        "ok": True,
+        "message": (
+            f"已隔离 {len(records)} 个（产线, 版号）："
+            + "、".join(f"{r.adapter}@{r.version}" for r in records)
+            + "。命中版本的新批次将在评分前整批拒绝；执行期间命中的批次在结果确认前"
+            "丢弃全部 logits。可换用未隔离版本恢复评分。"
+        ),
+        "quarantined": [r.to_dict() for r in records],
+        "quarantine": registry.list_quarantine(),
+    }
+
+
+@app.post("/admin/quarantine/release")
+@app.post("/admin/quarantine/unquarantine")
+@app.post("/admin/unquarantine")
+def release_quarantine(payload: dict = Body(...)) -> dict[str, Any]:
+    """解除隔离（复核排除误判或问题权重已下线后使用）。"""
+    targets = _parse_quarantine_targets(payload)
+    released: list[dict[str, str]] = []
+    for name, version, _reason, _operator in targets:
+        if registry.release_version(name, version):
+            released.append({"adapter": name, "version": version})
+    return {
+        "ok": True,
+        "message": f"已解除 {len(released)} 条隔离记录；剩余隔离 "
+        f"{registry.quarantine_count()} 条。",
+        "released": released,
+        "quarantine": registry.list_quarantine(),
+    }
+
+
+@app.post("/admin/adapters/{name}/versions/{version}/isolate")
+@app.post("/admin/adapters/{name}/versions/{version}/quarantine")
+def isolate_named_version(name: str, version: str, payload: dict | None = Body(default=None)) -> dict[str, Any]:
+    """路径形式的隔离：``POST /admin/adapters/{line}/versions/{v}/isolate``。"""
+    payload = payload if isinstance(payload, dict) else {}
+    reason = payload.get("reason") or payload.get("note") or ""
+    operator = payload.get("operator") or payload.get("inspector")
+    rec = registry.quarantine_version(
+        name, version, reason=str(reason), operator=(str(operator) if operator else None)
+    )
+    return {
+        "ok": True,
+        "message": f"已隔离 {rec.adapter}@{rec.version}，立即生效。",
+        "quarantined": [rec.to_dict(is_current=(registry.current_version(name) == version))],
+        "quarantine": registry.list_quarantine(),
+    }
+
+
+@app.post("/admin/adapters/{name}/versions/{version}/release")
+@app.post("/admin/adapters/{name}/versions/{version}/unquarantine")
+def release_named_version(name: str, version: str) -> dict[str, Any]:
+    removed = registry.release_version(name, version)
+    return {
+        "ok": True,
+        "message": f"{'已解除' if removed else '未找到'} {name}@{version} 的隔离记录。",
+        "released": [{"adapter": name, "version": version}] if removed else [],
+        "quarantine": registry.list_quarantine(),
+    }
+
+
+@app.post("/admin/adapters/{name}/quarantine")
+@app.post("/admin/adapters/{name}/isolate")
+def quarantine_adapter_body(name: str, payload: dict = Body(...)) -> dict[str, Any]:
+    """产线作用域的隔离：``POST /admin/adapters/{line}/quarantine``，体带 ``version``。"""
+    if not isinstance(payload, dict):
+        raise RequestParseError("隔离请求体必须是 JSON 对象，包含 version 字段")
+    version = payload.get("version") or payload.get("version_id") or payload.get("ver")
+    if not isinstance(version, str) or not version.strip():
+        raise RequestParseError("隔离请求需要字符串字段 version（要隔离的版号）")
+    reason = payload.get("reason") or payload.get("note") or ""
+    operator = payload.get("operator") or payload.get("inspector")
+    rec = registry.quarantine_version(
+        name, version.strip(), reason=str(reason),
+        operator=(str(operator) if operator is not None else None),
+    )
+    return {
+        "ok": True,
+        "message": f"已隔离 {rec.adapter}@{rec.version}，立即生效。",
+        "quarantined": [rec.to_dict(is_current=(registry.current_version(name) == rec.version))],
+        "quarantine": registry.list_quarantine(),
+    }
+
+
+@app.post("/admin/adapters/{name}/unquarantine")
+@app.post("/admin/adapters/{name}/release-quarantine")
+def release_adapter_body(name: str, payload: dict = Body(...)) -> dict[str, Any]:
+    """产线作用域的解除隔离：``POST /admin/adapters/{line}/unquarantine``，体带 ``version``。"""
+    if not isinstance(payload, dict):
+        raise RequestParseError("解除隔离请求体必须是 JSON 对象，包含 version 字段")
+    version = payload.get("version") or payload.get("version_id") or payload.get("ver")
+    if not isinstance(version, str) or not version.strip():
+        raise RequestParseError("解除隔离请求需要字符串字段 version")
+    removed = registry.release_version(name, version.strip())
+    return {
+        "ok": True,
+        "message": f"{'已解除' if removed else '未找到'} {name}@{version.strip()} 的隔离记录。",
+        "released": [{"adapter": name, "version": version.strip()}] if removed else [],
+        "quarantine": registry.list_quarantine(),
+    }
+
+
 @app.post("/infer")
 @app.post("/api/v1/infer")
 @app.post("/v1/infer")
@@ -407,6 +700,10 @@ def root() -> dict[str, Any]:
         "health": "/health",
         "infer": "POST /infer",
         "replace": "POST /admin/adapters/{name}/replace",
+        "activate": "POST /admin/adapters/{name}/activate",
+        "quarantine": "POST /admin/quarantine  {adapter, version, reason}",
+        "quarantine_list": "GET /admin/quarantine",
+        "quarantine_release": "POST /admin/quarantine/release",
         "host": HOST,
         "port": PORT,
     }

@@ -1,0 +1,44 @@
+{
+  "ok": false,
+  "error": {
+    "code": "ADAPTER_VERSION_QUARANTINED",
+    "message": "整批在评分前被版本隔离闸门拒绝：本批受理时钉住的版本中，1 个（产线, 版号）已被质检员隔离：line_qc_race@race-1796696248-515（原因：T17 并发交错）。隔离在本进程内立即生效，本批未进入评分、未产生任何 logits；本批实际消耗乘加数 MAC=0（评分前拒绝，尚无矩阵乘执行）。请将相关产线换版/激活到未隔离版本后重送；重送被隔离版的换版请求仍会被拒绝。",
+    "details": {
+      "reason": "QUARANTINED_VERSION_BEFORE_SCORING",
+      "stage": "admission",
+      "quarantined": [
+        {
+          "adapter": "line_qc_race",
+          "version": "race-1796696248-515",
+          "reason": "T17 并发交错",
+          "operator": null,
+          "isolated_at": 1796696248.83004,
+          "fingerprint": "9b357eb7248bb67e-bf18ea9f32fa3692",
+          "is_current": true
+        }
+      ],
+      "affected": [
+        {
+          "adapter": "line_qc_race",
+          "version": "race-1796696248-515"
+        }
+      ],
+      "affected_lines": [
+        "line_qc_race"
+      ],
+      "affected_versions": [
+        {
+          "adapter": "line_qc_race",
+          "version": "race-1796696248-515"
+        }
+      ],
+      "macs_consumed": 0,
+      "mac_count_consumed": 0,
+      "macs_planned": null,
+      "batch_item_count": 1,
+      "gemm_count": null,
+      "elapsed_ms": null,
+      "response_contains_logits": false
+    }
+  }
+}
